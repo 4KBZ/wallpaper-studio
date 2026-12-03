@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "亚利桑那马蹄湾",
+  "subtitle": "5 时段红岩大回环流转 · 从冷影峡谷到午夜星河",
+  "strip_title": "马蹄湾全天 5 时段荒漠红岩光影",
+  "hero_index": 2,
+  "out_dir": "posts/draft_horseshoe_bend_arizona",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "冷影初醒",
+      "desc": "东岸晨曦初露 · 幽深峡谷冷影未退",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午红岩",
+      "desc": "通透日光直射 · 青绿河水环绕砂岩",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落斜照",
+      "desc": "低斜暖光掠过 · 崖壁浮现红陶质感",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调幽谷",
+      "desc": "暮色沉入崖底 · 紫灰岩层静谧过渡",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星河",
+      "desc": "大回环静卧夜色 · 荒漠繁星悬于天际",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
