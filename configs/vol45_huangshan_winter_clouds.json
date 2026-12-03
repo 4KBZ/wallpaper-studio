@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.45",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "黄山冬雪云海",
   "subtitle": "5 时段冬雪云海流转 · 从破晓霞光到午夜繁星",
   "strip_title": "黄山冬雪云海 5 时段光影流转",
   "hero_index": 4,
-  "out_dir": "posts/draft_huangshan_winter_clouds",
+  "out_dir": "posts/vol45_huangshan_winter_clouds",
   "stages": [
     {
       "slug": "dawn",
