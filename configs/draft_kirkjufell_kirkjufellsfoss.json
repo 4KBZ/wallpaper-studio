@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "冰岛教堂山瀑布",
+  "subtitle": "5 时段斯奈山光影流转 · 从清晨薄雾双瀑到午夜极光",
+  "strip_title": "教堂山全天 5 时段光影流转",
+  "hero_index": 4,
+  "out_dir": "posts/draft_kirkjufell_kirkjufellsfoss",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "清晨薄雾",
+      "desc": "海岸薄雾漫过溪谷 · 晨光轻拂孤峰侧脊",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午冷调",
+      "desc": "北欧阴晴冷调通透 · 双层白瀑映衬玄武岩",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落暖霞",
+      "desc": "低垂暖霞轻染云际 · 孤峰草甸泛起柔光",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调暮色",
+      "desc": "深靛暮色笼罩峡湾 · 暗岩双瀑泛出微白",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜极光",
+      "desc": "北境星幕静悬夜空 · 淡雅极光轻映湖面",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
