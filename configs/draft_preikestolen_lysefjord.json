@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "吕瑟峡湾布道石",
+  "subtitle": "5 时段绝壁光影流转 · 从峡湾晨雾到午夜星河",
+  "strip_title": "布道石全天 5 时段冷峻光影流转",
+  "hero_index": 2,
+  "out_dir": "posts/draft_preikestolen_lysefjord",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "峡湾晨雾",
+      "desc": "微光初现峡湾 · 乳白薄雾浮于水面",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "冷调正午",
+      "desc": "冷峻晴空通透 · 绝壁岩理清晰冷冽",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "斜阳掠壁",
+      "desc": "低斜暖光掠岩 · 深谷暗部沉静克制",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调暮色",
+      "desc": "余晖褪去转冷 · 石板蓝水沉入暮色",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星穹",
+      "desc": "墨蓝夜幕垂落 · 细碎星芒悬于峡谷",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
