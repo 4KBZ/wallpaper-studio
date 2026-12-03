@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.38",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "纳米比亚死亡谷",
   "subtitle": "5 时段红沙丘光影流转 · 从晨曦斜影到沙漠星夜",
   "strip_title": "死亡谷全天 5 时段极简光影流转",
   "hero_index": 2,
-  "out_dir": "posts/draft_deadvlei_namib_desert",
+  "out_dir": "posts/vol38_deadvlei_namib_desert",
   "stages": [
     {
       "slug": "dawn",
