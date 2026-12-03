@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "科莫湖贝拉焦",
+  "subtitle": "5 时段科莫湖湾光影 · 从破晓薄雾到午夜星灯",
+  "strip_title": "科莫湖贝拉焦 5 时段光影",
+  "hero_index": 4,
+  "out_dir": "posts/draft_como_bellagio",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "破晓晨雾",
+      "desc": "破晓薄雾漫湖湾 · 柏树半岛初醒",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午晴空",
+      "desc": "正午天光落湖湾 · 远山柏影清朗",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落斜晖",
+      "desc": "日落斜照染暖岸 · 长影覆于静水湾",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调时刻",
+      "desc": "蓝调暮色沉山谷 · 远岸微灯映静湖",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜静谧",
+      "desc": "午夜星尘垂湖湾 · 岸线暖灯入水影",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
