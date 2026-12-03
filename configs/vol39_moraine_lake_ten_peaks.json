@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.39",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "梦莲湖十峰谷",
   "subtitle": "5 时段落基山冰湖光影流转 · 从十峰晨光到午夜星穹",
   "strip_title": "高机位俯瞰十峰谷全天光影流转",
   "hero_index": 4,
-  "out_dir": "posts/draft_moraine_lake_ten_peaks",
+  "out_dir": "posts/vol39_moraine_lake_ten_peaks",
   "stages": [
     {
       "slug": "dawn",
