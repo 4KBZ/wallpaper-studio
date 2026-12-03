@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.36",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "斯凯岛老人峰",
   "subtitle": "5 时段高地光影流转 · 从海峡晨雾到玄武岩星空",
   "strip_title": "斯凯岛老人峰全天 5 时段光影流转",
   "hero_index": 0,
-  "out_dir": "posts/draft_old_man_of_storr_skye",
+  "out_dir": "posts/vol36_old_man_of_storr_skye",
   "stages": [
     {
       "slug": "dawn",
