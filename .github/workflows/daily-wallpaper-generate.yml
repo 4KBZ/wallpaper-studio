@@ -1,0 +1,454 @@
+name: 4K Dynamic Wallpaper Generator (Issue / Daily -> PR)
+
+on:
+  issues:
+    # Template-created issues with `wallpaper-idea` fire `labeled` automatically;
+    # listening only to `labeled` avoids duplicate runs from simultaneous `opened` + `labeled` events.
+    types: [labeled]
+  # Note: GitHub native `schedule` is disabled because it never fires reliably on this private repo.
+  # Daily 06:00 BJT scheduling is driven reliably via local macOS LaunchAgent
+  # (`~/Library/LaunchAgents/com.4kbz.daily-wallpaper.plist` -> `scripts/auto_pipeline/local_daily_trigger.sh`)
+  # which calls `workflow_dispatch` below.
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: '可选：手动指定地标/主题（留空则 AI 联网自动策划）'
+        required: false
+        default: ''
+        type: string
+      notes:
+        description: '可选：风格、季节或构图补充说明'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  # Isolate by issue number so creating multiple idea issues in a row never drops pending runs
+  group: >-
+    ${{ github.event_name == 'issues' && format('wallpaper-issue-{0}', github.event.issue.number) || 'wallpaper-generate-auto' }}
+  cancel-in-progress: false
+
+env:
+  TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+  CLOUDBASE_BASE: ${{ secrets.CLOUDBASE_BASE }}
+
+jobs:
+  plan-and-generate:
+    name: Plan Theme & Generate 5x 4K Frames
+    # On `issues` events, run ONLY when `wallpaper-idea` is freshly labeled, not yet in-progress/published,
+    # and authored by repo owner/collaborator.
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && github.actor == 'shijiatongxue') ||
+      (github.event_name == 'issues' &&
+       github.actor == 'shijiatongxue' &&
+       github.event.label.name == 'wallpaper-idea' &&
+       !contains(github.event.issue.labels.*.name, 'in-progress') &&
+       !contains(github.event.issue.labels.*.name, 'published'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      skip: ${{ steps.idea.outputs.skip }}
+      item_id: ${{ steps.plan.outputs.item_id }}
+      vol: ${{ steps.plan.outputs.vol }}
+      title: ${{ steps.plan.outputs.title }}
+      location: ${{ steps.plan.outputs.location }}
+      heic_name: ${{ steps.plan.outputs.heic_name }}
+      idea_issue_number: ${{ steps.idea.outputs.issue_number }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python, Pillow & CloudBase CLI
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow, CJK fonts, CloudBase CLI & gemini-api CLI
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install --quiet pillow
+          npm install -g @cloudbase/cli
+          TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/google-gemini/gemini-api-cli/releases/latest | sed 's|.*/||')
+          TAG="${TAG:-v0.5.0}"
+          curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh | GEMINI_VERSION="$TAG" bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/gemini-api" --version || true
+
+      - name: Resolve idea source (triggering Issue -> manual input -> backlog Issue -> AI auto search)
+        id: idea
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          INPUT_THEME: ${{ inputs.theme }}
+          INPUT_NOTES: ${{ inputs.notes }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+
+          event = os.environ.get("EVENT_NAME", "")
+          out_path = os.environ["GITHUB_OUTPUT"]
+
+          def extract_title(raw_title: str, body: str) -> str:
+              cleaned = re.sub(r"^\[壁纸灵感\]\s*", "", raw_title or "").strip()
+              if not cleaned:
+                  m = re.search(r"### 地标 / 风景主题\s*\n+([^\n#]+)", body or "")
+                  if m:
+                      cleaned = m.group(1).strip()
+              return cleaned
+
+          title = ""
+          body = ""
+          issue_num = ""
+          skip = "false"
+          dup_of = ""
+
+          def norm_title(t: str) -> str:
+              return re.sub(r"\s+", "", (t or "").strip()).lower()
+
+          if event == "issues":
+              issue_num = os.environ.get("ISSUE_NUM", "").strip()
+              body = (os.environ.get("ISSUE_BODY", "") or "").strip()
+              title = extract_title(os.environ.get("ISSUE_TITLE", ""), body)
+              print(f"[INFO] Instant trigger from Issue #{issue_num}: {title}")
+
+              # Guard against accidental duplicate issue submissions with identical title
+              repo = os.environ.get("REPO", "")
+              if repo and issue_num.isdigit() and title:
+                  try:
+                      raw = subprocess.check_output(
+                          [
+                              "gh", "issue", "list",
+                              "--repo", repo,
+                              "--state", "open",
+                              "--label", "wallpaper-idea",
+                              "--json", "number,title,body",
+                              "--limit", "50",
+                          ],
+                          text=True,
+                      )
+                      cur_num = int(issue_num)
+                      cur_norm = norm_title(title)
+                      for iss in json.loads(raw):
+                          other_num = int(iss["number"])
+                          if other_num < cur_num:
+                              other_title = extract_title(iss.get("title", ""), iss.get("body") or "")
+                              if norm_title(other_title) == cur_norm:
+                                  skip = "true"
+                                  dup_of = str(other_num)
+                                  print(f"[WARN] Duplicate of earlier open Issue #{dup_of}; skipping generation.")
+                                  break
+                  except Exception as exc:
+                      print(f"[WARN] Duplicate check failed ({exc}); proceeding normally.")
+          elif os.environ.get("INPUT_THEME", "").strip():
+              title = os.environ["INPUT_THEME"].strip()
+              body = os.environ.get("INPUT_NOTES", "").strip()
+              print(f"[INFO] Manual dispatch theme: {title}")
+          else:
+              # Fallback: pick oldest unprocessed open `wallpaper-idea` Issue (without `in-progress` or `published`)
+              repo = os.environ.get("REPO", "")
+              try:
+                  raw = subprocess.check_output(
+                      [
+                          "gh", "issue", "list",
+                          "--repo", repo,
+                          "--state", "open",
+                          "--label", "wallpaper-idea",
+                          "--json", "number,title,body,labels,createdAt",
+                          "--limit", "30",
+                      ],
+                      text=True,
+                  )
+                  issues = sorted(json.loads(raw), key=lambda x: x.get("createdAt", ""))
+                  for iss in issues:
+                      labels = {lbl.get("name") for lbl in iss.get("labels", [])}
+                      if "in-progress" in labels or "published" in labels:
+                          continue
+                      issue_num = str(iss["number"])
+                      body = (iss.get("body") or "").strip()
+                      title = extract_title(iss.get("title", ""), body)
+                      if title:
+                          print(f"[INFO] Picked up pending backlog Issue #{issue_num}: {title}")
+                          break
+              except Exception as exc:
+                  print(f"[WARN] Failed to scan backlog issues ({exc}); continuing with AI auto search.")
+              if not title:
+                  print("[INFO] Scheduled/auto mode: Gemini 4 + Google Search will discover a new seasonal landmark.")
+
+          with open(out_path, "a", encoding="utf-8") as f:
+              f.write(f"skip={skip}\n")
+              f.write(f"dup_of={dup_of}\n")
+              f.write(f"title={title}\n")
+              f.write(f"issue_number={issue_num}\n")
+              f.write("body<<__4KBZ_EOF__\n")
+              f.write(body + "\n")
+              f.write("__4KBZ_EOF__\n")
+          PY
+
+      - name: Notify duplicate Issue & skip
+        if: steps.idea.outputs.skip == 'true' && steps.idea.outputs.issue_number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUM: ${{ steps.idea.outputs.issue_number }}
+          DUP_OF: ${{ steps.idea.outputs.dup_of }}
+        run: |
+          gh issue comment "$ISSUE_NUM" \
+            --repo "${{ github.repository }}" \
+            --body "⚠️ 检测到本灵感与已在处理中的 #${DUP_OF} 标题相同，已自动跳过重复生图以节省额度；如确需另出一版请修改标题后重新添加 \`wallpaper-idea\` 标签。"
+
+      - name: Acknowledge triggering Issue & mark in-progress
+        if: steps.idea.outputs.skip != 'true' && steps.idea.outputs.issue_number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUM: ${{ steps.idea.outputs.issue_number }}
+        run: |
+          gh label create "in-progress" --color "FBCA04" --description "壁纸已进入生成或审图流程" --force --repo "${{ github.repository }}" || true
+          gh issue edit "$ISSUE_NUM" \
+            --repo "${{ github.repository }}" \
+            --add-label "in-progress" || true
+          gh issue comment "$ISSUE_NUM" \
+            --repo "${{ github.repository }}" \
+            --body "🚀 已收到灵感，正在调用 Nano Banana 2.1 生成 5 时段原生 4K 动态壁纸并封装 `.heic`，预计约 **10~15 分钟**完成并自动提交审图 PR（如遇 GitHub macOS 机器排队会稍久）。"
+
+      - name: Plan 5-stage theme with Gemini 4 + Google Search
+        id: plan
+        if: steps.idea.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IDEA_TITLE: ${{ steps.idea.outputs.title }}
+          IDEA_BODY: ${{ steps.idea.outputs.body }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stage"
+          python3 scripts/auto_pipeline/plan_theme.py \
+            --idea-title "$IDEA_TITLE" \
+            --idea-body "$IDEA_BODY" \
+            --out "$RUNNER_TEMP/stage/theme_plan.json"
+
+          python3 - "$RUNNER_TEMP/stage/theme_plan.json" <<'PY'
+          import json, os, sys
+          plan = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              for k in ("id", "vol", "title", "location", "heic_name"):
+                  out_k = "item_id" if k == "id" else k
+                  f.write(f"{out_k}={plan[k]}\n")
+          PY
+
+      - name: Generate 5 camera-locked 4K frames (Nano Banana 2.1) & previews
+        if: steps.idea.outputs.skip != 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          python3 scripts/auto_pipeline/generate_frames.py \
+            --plan "$RUNNER_TEMP/stage/theme_plan.json" \
+            --out-dir "$RUNNER_TEMP/stage"
+
+      - name: Upload staged frames & previews to CloudBase 4kbz/_staging/ & GitHub preview-assets
+        if: steps.idea.outputs.skip != 'true'
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ITEM_ID="${{ steps.plan.outputs.item_id }}"
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          # Strictly deploy under 4kbz/_staging/<id> — NEVER touch root /
+          tcb hosting deploy "$RUNNER_TEMP/stage" "4kbz/_staging/${ITEM_ID}" -e "$TCB_ENV_ID"
+          bash scripts/auto_pipeline/push_preview_assets.sh \
+            "$ITEM_ID" \
+            "$RUNNER_TEMP/stage" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          python3 scripts/auto_pipeline/track_usage.py \
+            --item-id "$ITEM_ID" \
+            --images 5 \
+            --text-calls 1 \
+            --event-type generate \
+            --out-ledger "$RUNNER_TEMP/stage/usage_ledger.json" \
+            --out-md "$RUNNER_TEMP/stage/usage_summary.md" \
+            --deploy
+
+      - name: Upload frames artifact for macOS HEIC packing
+        if: steps.idea.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpaper-stage-${{ steps.plan.outputs.item_id }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/stage/theme_plan.json
+            ${{ runner.temp }}/stage/usage_summary.md
+            ${{ runner.temp }}/stage/frames/*.jpg
+          retention-days: 3
+
+  pack-heic-and-open-pr:
+    name: Pack Native .heic & Open Review PR
+    needs: plan-and-generate
+    if: needs.plan-and-generate.outputs.skip != 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download staged frames artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wallpaper-stage-${{ needs.plan-and-generate.outputs.item_id }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/stage
+
+      - name: Pack & verify 5-stage apple_desktop:solar .heic
+        run: |
+          set -euo pipefail
+          HEIC_NAME="${{ needs.plan-and-generate.outputs.heic_name }}"
+          swift scripts/auto_pipeline/build_dynamic_heic.swift \
+            "$RUNNER_TEMP/stage/frames" \
+            "$RUNNER_TEMP/stage/${HEIC_NAME}"
+
+      - name: Upload .heic to CloudBase 4kbz/_staging/
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          ITEM_ID="${{ needs.plan-and-generate.outputs.item_id }}"
+          HEIC_NAME="${{ needs.plan-and-generate.outputs.heic_name }}"
+          npm install -g @cloudbase/cli
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          tcb hosting deploy "$RUNNER_TEMP/stage/${HEIC_NAME}" "4kbz/_staging/${ITEM_ID}/${HEIC_NAME}" -e "$TCB_ENV_ID"
+
+      - name: Commit lightweight metadata on PR branch & open Review PR
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN || github.token }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          ITEM_ID: ${{ needs.plan-and-generate.outputs.item_id }}
+          VOL: ${{ needs.plan-and-generate.outputs.vol }}
+          TITLE: ${{ needs.plan-and-generate.outputs.title }}
+          LOCATION: ${{ needs.plan-and-generate.outputs.location }}
+          IDEA_ISSUE_NUMBER: ${{ needs.plan-and-generate.outputs.idea_issue_number }}
+        run: |
+          set -euo pipefail
+          gh label create "wallpaper-review" --color "0E8A16" --description "待人工审图的 4K 动态壁纸 PR" --force --repo "${{ github.repository }}" || true
+          gh label create "wallpaper-idea" --color "1D76DB" --description "新壁纸灵感（创建即触发生成）" --force --repo "${{ github.repository }}" || true
+          gh label create "published" --color "5319E7" --description "已合入并自动上架" --force --repo "${{ github.repository }}" || true
+
+          BRANCH="wallpaper/${ITEM_ID}"
+          git config user.name "4KBZ Wallpaper Bot"
+          git config user.email "release@4kbz.github.io"
+          git fetch origin main
+          git checkout -B "$BRANCH" origin/main
+
+          python3 scripts/auto_pipeline/publish_wallpaper.py \
+            --mode prepare \
+            --plan "$RUNNER_TEMP/stage/theme_plan.json"
+
+          git add configs/
+          git commit -m "content(${VOL}): add ${TITLE} 4K dynamic wallpaper"
+          git push -u origin "$BRANCH" --force
+
+          python3 - "$RUNNER_TEMP/stage/theme_plan.json" "${{ github.repository }}" "$IDEA_ISSUE_NUMBER" <<'PY'
+          import json, sys, time
+          from pathlib import Path
+
+          plan = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          repo = sys.argv[2]
+          idea_num = sys.argv[3].strip()
+          ts = int(time.time())
+          preview_base = f"https://github.com/{repo}/blob/preview-assets/{plan['id']}/"
+
+          stage_rows = "\n".join(
+              f"| `#{st['stage_number']}` | `{st['time']}` | {st['label']} | {st['desc']} |"
+              for st in plan["stages"]
+          )
+          hd_gallery = "\n\n".join(
+              f"#### `#{st['stage_number']}` {st['time']} · {st['label']}（{st['desc']}）\n![#{st['stage_number']} {st['label']}]({preview_base}preview_{st['stage_number']}.jpg?raw=true&t={ts})"
+              for st in plan["stages"]
+          )
+          idea_line = f"- 来源灵感：Closes #{idea_num}" if idea_num else "- 来源灵感：AI 联网按当季自动策划"
+
+          usage_md_path = Path(sys.argv[1]).parent / "usage_summary.md"
+          usage_line = f"- {usage_md_path.read_text(encoding='utf-8').strip()}" if usage_md_path.exists() else ""
+
+          body = "\n".join([
+              f"<!-- 4KBZ_ITEM_ID:{plan['id']} -->",
+              "",
+              f"## {plan['vol']} · {plan['title']}（{plan['location']}）",
+              "",
+              f"> {plan['subtitle']}",
+              "",
+              f"- 目录 ID：`{plan['id']}`",
+              f"- 动态文件：`{plan['heic_name']}`（已完成 `apple_desktop:solar` 校验，已暂存 CloudBase `_staging/`，不入 Git）",
+              idea_line,
+              *([usage_line] if usage_line else []),
+              "",
+              "### 5 时段全览预览",
+              f"![5时段预览]({preview_base}review_grid.jpg?raw=true&t={ts})",
+              "",
+              "| 序号 | 时间 | 时段 | 光影说明 |",
+              "| :--- | :--- | :--- | :--- |",
+              stage_rows,
+              "",
+              "<details>",
+              "<summary>🔍 展开查看 5 张 1280px 审图预览（带防盗水印，上架版为无水印 4K）（PR 内直看，不跳外链）</summary>",
+              "",
+              hd_gallery,
+              "",
+              "</details>",
+              "",
+              "---",
+              "",
+              "### 审批与发布操作",
+              "- ✅ **批准上架**：直接点击 **Merge pull request** → 自动部署到 **CloudBase `/4kbz/`**、同步 **官网 `4kbz.github.io`** 与组织主页！",
+              "- 💬 **自然语言讨论重绘**：直接在本 PR 下评论你的修改意见（支持 45 秒防抖合并多条评论，自动重绘指定帧或全套并刷新预览）。",
+              "- 🗑 **放弃本次草稿**：直接 **Close pull request** 即可，零污染主分支。",
+          ]) + "\n"
+          Path("/tmp/review_pr.md").write_text(body, encoding="utf-8")
+          PY
+
+          PR_URL=$(gh pr create \
+            --repo "${{ github.repository }}" \
+            --base main \
+            --head "$BRANCH" \
+            --title "content(${VOL}): ${TITLE} (${LOCATION})" \
+            --label "wallpaper-review" \
+            --body-file /tmp/review_pr.md)
+          echo "Created review PR: $PR_URL"
+
+          if [ -n "$IDEA_ISSUE_NUMBER" ]; then
+            gh issue comment "$IDEA_ISSUE_NUMBER" \
+              --repo "${{ github.repository }}" \
+              --body "🎨 已生成 5 时段原生 4K 动态壁纸并提交审图 PR： ${PR_URL} （审图满意后直接点 Merge 即可自动上架，并自动关闭本 Issue）。"
+          fi
+
+          if [ -n "$FEISHU_WEBHOOK_URL" ]; then
+            python3 - "$FEISHU_WEBHOOK_URL" "$PR_URL" "$VOL" "$TITLE" "$LOCATION" <<'PY'
+          import json, sys, urllib.request
+          webhook, url, vol, title, loc = sys.argv[1:6]
+          payload = {
+              "msg_type": "text",
+              "content": {
+                  "text": f"🎨 4KBZ 新壁纸 PR 待审图\n{vol} · {title}（{loc}）\n审图 PR：{url}\n满意直接 Merge 自动上架，或直接评论修改意见自动重绘"
+              },
+          }
+          req = urllib.request.Request(
+              webhook,
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json"},
+          )
+          urllib.request.urlopen(req, timeout=15).read()
+          PY
+          fi

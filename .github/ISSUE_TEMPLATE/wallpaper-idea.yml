@@ -1,0 +1,25 @@
+name: 新壁纸灵感（自动排期）
+description: 随手记一个想做的 4K 动态壁纸地标，提交后即刻自动生成 5 时段 4K 壁纸并提 PR 审图
+title: "[壁纸灵感] "
+labels: ["wallpaper-idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        只需要填一个地标或风景名称即可；提交带 `wallpaper-idea` 标签的 Issue 后会自动触发生成 5 时段 4K 动态壁纸并提交 PR 供你审图（如有未消费的灵感，每日定时任务也会优先兜底处理）。
+  - type: input
+    id: landmark
+    attributes:
+      label: 地标 / 风景主题
+      description: 写中文或英文地名都可以，越具体越好
+      placeholder: 例如：瑞士劳特布龙嫩瀑布谷 / 新疆赛里木湖 / 京都岚山竹林
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: 风格、季节或机位补充（选填）
+      description: 可留空，由 AI 自动结合当前季节与 Mac 护眼美学设计最佳构图
+      placeholder: 例如：冬日雪景、俯拍视角、保留清晨薄雾与午夜银河
+    validations:
+      required: false

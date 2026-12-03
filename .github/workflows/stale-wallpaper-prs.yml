@@ -1,0 +1,68 @@
+name: Auto-Close Stale Wallpaper PRs (7 Days)
+
+on:
+  # Driven daily via local macOS LaunchAgent (`scripts/auto_pipeline/local_daily_trigger.sh` -> `workflow_dispatch`)
+  workflow_dispatch:
+    inputs:
+      stale_days:
+        description: '超过多少天未合入/未活跃即自动关闭（默认 7 天）'
+        required: false
+        default: '7'
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  close-stale-prs:
+    name: Close Wallpaper Review PRs Older Than 7 Days
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Scan & close stale wallpaper-review PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STALE_DAYS: ${{ inputs.stale_days || '7' }}
+        run: |
+          set -euo pipefail
+          python3 - "${{ github.repository }}" "$STALE_DAYS" <<'PY'
+          import datetime, json, subprocess, sys
+
+          repo = sys.argv[1]
+          stale_days = int(sys.argv[2])
+          cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=stale_days)
+
+          raw = subprocess.check_output(
+              [
+                  "gh", "pr", "list",
+                  "--repo", repo,
+                  "--state", "open",
+                  "--label", "wallpaper-review",
+                  "--json", "number,title,updatedAt,createdAt",
+                  "--limit", "100",
+              ],
+              text=True,
+          )
+          prs = json.loads(raw)
+          closed = 0
+          for pr in prs:
+              updated = datetime.datetime.fromisoformat(pr["updatedAt"].replace("Z", "+00:00"))
+              if updated < cutoff:
+                  num = str(pr["number"])
+                  age_days = (datetime.datetime.now(datetime.timezone.utc) - updated).days
+                  print(f"[CLOSE] PR #{num} ({pr['title']}) inactive for {age_days} days")
+                  subprocess.run(
+                      [
+                          "gh", "pr", "close", num,
+                          "--repo", repo,
+                          "--delete-branch",
+                          "--comment",
+                          f"⏰ 该壁纸审图 PR 已超过 {stale_days} 天未合入（最后活跃于 {age_days} 天前），已自动关闭并清理草稿分支与暂存文件。本草稿未占用任何 Vol 编号；如后续需要可重新提交灵感 Issue 或手动触发生成。",
+                      ],
+                      check=True,
+                  )
+                  closed += 1
+          print(f"[OK] Checked {len(prs)} open wallpaper-review PR(s); auto-closed {closed}.")
+          PY

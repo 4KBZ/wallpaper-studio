@@ -1,0 +1,602 @@
+name: Wallpaper PR Publish (on Merge) & Multi-Turn Discussion
+
+on:
+  pull_request:
+    types: [closed]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      publish_item_id:
+        description: '手动补发已暂存壁纸 ID（例如 vol23_omuro_fuji）'
+        required: true
+        type: string
+      pr_number:
+        description: '可选：关联的 PR 编号（用于回帖确认与打 published 标签）'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: >-
+    ${{ github.event_name == 'issue_comment' && format('wallpaper-pr-{0}-comment', github.event.issue.number) || 'wallpaper-publish-serial' }}
+  cancel-in-progress: ${{ github.event_name == 'issue_comment' }}
+
+env:
+  TCB_ENV_ID: ${{ secrets.TCB_ENV_ID }}
+  CLOUDBASE_BASE: ${{ secrets.CLOUDBASE_BASE }}
+
+jobs:
+  publish-on-merge:
+    name: Publish Merged Wallpaper to CloudBase & Website
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.actor == 'shijiatongxue') ||
+      (github.event_name == 'pull_request' &&
+       github.actor == 'shijiatongxue' &&
+       github.event.pull_request.merged == true &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'wallpaper-review'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract wallpaper item_id from PR body or dispatch input
+        id: meta
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          INPUT_ITEM_ID: ${{ inputs.publish_item_id }}
+          PR_NUM: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          item_id = os.environ.get("INPUT_ITEM_ID", "").strip()
+          if not item_id:
+              body = os.environ.get("PR_BODY", "")
+              m = re.search(r"<!--\s*4KBZ_ITEM_ID:([a-z0-9_]+)\s*-->", body)
+              if not m:
+                  print("::error::Could not find 4KBZ_ITEM_ID marker in PR body")
+                  sys.exit(1)
+              item_id = m.group(1)
+          pr_num = os.environ.get("PR_NUM", "").strip()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"item_id={item_id}\n")
+              f.write(f"pr_number={pr_num}\n")
+          print(f"[INFO] Publishing wallpaper: {item_id} (pr={pr_num or 'none'})")
+          PY
+
+      - name: Set up Python & CloudBase CLI
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install CloudBase CLI
+        run: npm install -g @cloudbase/cli
+
+      - name: Publish wallpaper assets & catalog.json to CloudBase /4kbz/
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+        run: |
+          set -euo pipefail
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          python3 scripts/auto_pipeline/publish_wallpaper.py \
+            --mode publish \
+            --item-id "$ITEM_ID" \
+            --work-dir "$RUNNER_TEMP/publish" \
+            --out-catalog "$RUNNER_TEMP/publish/catalog.json"
+
+          if ! git diff --quiet || [ -n "$(git status --porcelain configs/)" ]; then
+            SUMMARY_JSON="$RUNNER_TEMP/publish/publish_summary.json"
+            VOL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['vol'])")
+            TITLE=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['title'])")
+            git config user.name "4KBZ Auto Publisher"
+            git config user.email "release@4kbz.github.io"
+            git add -A configs/
+            git commit -m "docs(${VOL}): finalize ${TITLE} config"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Prune 2560px PR previews on preview-assets (keep review_grid.jpg)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+        run: |
+          bash scripts/auto_pipeline/push_preview_assets.sh \
+            "$ITEM_ID" \
+            --prune-hd \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" || true
+
+      - name: Sync catalog.json to official website (4KBZ/4kbz.github.io) & org README
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::WEBSITE_DEPLOY_TOKEN not set — skipping 4KBZ/4kbz.github.io sync."
+            exit 0
+          fi
+
+          SUMMARY_JSON="$RUNNER_TEMP/publish/publish_summary.json"
+          VOL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['vol'])")
+          TITLE=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['title'])")
+          TOTAL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['total_wallpapers'])")
+
+          SITE_DIR="$RUNNER_TEMP/4kbz.github.io"
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/4KBZ/4kbz.github.io.git" "$SITE_DIR"
+          cp "$RUNNER_TEMP/publish/catalog.json" "$SITE_DIR/public/catalog.json"
+          cd "$SITE_DIR"
+          if ! git diff --quiet; then
+            git config user.name "4KBZ Auto Publisher"
+            git config user.email "release@4kbz.github.io"
+            git add public/catalog.json
+            git commit -m "content(${VOL}): publish ${TITLE} 4K dynamic wallpaper"
+            git push origin main
+          fi
+
+          ORG_DIR="$RUNNER_TEMP/org-profile"
+          if git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/4KBZ/.github.git" "$ORG_DIR" 2>/dev/null; then
+            python3 - "$ORG_DIR/profile/README.md" "$TOTAL" <<'PY'
+          import re, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          total = sys.argv[2]
+          if p.exists():
+              txt = p.read_text(encoding="utf-8")
+              new_txt = re.sub(r"\d+\s*套", f"{total} 套", txt)
+              if new_txt != txt:
+                  p.write_text(new_txt, encoding="utf-8")
+          PY
+            cd "$ORG_DIR"
+            if ! git diff --quiet; then
+              git config user.name "4KBZ Auto Publisher"
+              git config user.email "release@4kbz.github.io"
+              git add profile/README.md
+              git commit -m "docs: update wallpaper collection count to ${TOTAL}"
+              git push origin main || true
+            fi
+          fi
+
+      - name: Comment published confirmation on PR
+        if: steps.meta.outputs.pr_number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ steps.meta.outputs.pr_number }}
+        run: |
+          set -euo pipefail
+          SUMMARY_JSON="$RUNNER_TEMP/publish/publish_summary.json"
+          VOL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['vol'])")
+          TITLE=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['title'])")
+          TOTAL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['total_wallpapers'])")
+          HEIC_MB=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['heic_mb'])")
+
+          gh pr comment "$PR_NUM" \
+            --repo "${{ github.repository }}" \
+            --body "$(printf '✅ **%s · %s** 已随 PR 合入自动上架完成！（当前云端共 **%s 套**，`.heic` 大小 %s MB）\n- CloudBase `/4kbz/`：已刷新（macOS 客户端立即可见）\n- 官网 `https://4kbz.github.io`：已推送 `public/catalog.json` 并触发自动部署' "$VOL" "$TITLE" "$TOTAL" "$HEIC_MB")"
+          gh pr edit "$PR_NUM" \
+            --repo "${{ github.repository }}" \
+            --add-label "published" \
+            --remove-label "wallpaper-review" || true
+
+      - name: Burn-after-reading cleanup (delete preview-assets & CloudBase _staging for published item)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          if git clone --depth 1 --branch preview-assets "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$WORK/previews" 2>/dev/null; then
+            cd "$WORK/previews"
+            if [ -d "$ITEM_ID" ]; then
+              git rm -rf "$ITEM_ID"
+              git config user.name "4KBZ Auto Publisher"
+              git config user.email "release@4kbz.github.io"
+              git commit -m "cleanup(${ITEM_ID}): remove PR preview images after publish"
+              git push origin preview-assets || true
+            fi
+          fi
+          rm -rf "$WORK"
+          tcb hosting delete "4kbz/_staging/${ITEM_ID}" -e "$TCB_ENV_ID" || true
+
+  cleanup-closed-draft:
+    name: Clean Up Discarded Draft Previews & Staging
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.actor == 'shijiatongxue' &&
+      github.event.pull_request.merged == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'wallpaper-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract item_id from closed PR body
+        id: meta
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          m = re.search(r"<!--\s*4KBZ_ITEM_ID:([a-z0-9_]+)\s*-->", os.environ.get("PR_BODY", ""))
+          item_id = m.group(1) if m else ""
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"item_id={item_id}\n")
+          print(f"[INFO] Discarded draft item_id: {item_id or '(none)'}")
+          PY
+
+      - name: Remove discarded draft from preview-assets & CloudBase _staging
+        if: steps.meta.outputs.item_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$ITEM_ID" =~ ^[a-z0-9_]+$ ]]; then
+            echo "[ERROR] Refusing to clean invalid ITEM_ID: $ITEM_ID" >&2
+            exit 1
+          fi
+
+          bash scripts/auto_pipeline/push_preview_assets.sh \
+            "$ITEM_ID" \
+            --delete \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" || true
+
+          if [ -n "${TCB_SECRET_ID:-}" ] && [ -n "${TCB_SECRET_KEY:-}" ]; then
+            npm install -g @cloudbase/cli
+            tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+            # Strictly delete under 4kbz/_staging/<item_id> only
+            tcb hosting delete "4kbz/_staging/${ITEM_ID}" --dir --yes -e "$TCB_ENV_ID" || true
+          fi
+
+          gh pr edit "$PR_NUM" \
+            --repo "${{ github.repository }}" \
+            --remove-label "wallpaper-review" || true
+
+  discuss-and-act:
+    name: Multi-Turn PR Review Discussion (45s Debounce -> Route & Generate)
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.state == 'open' &&
+      github.event.issue.pull_request != null &&
+      github.event.comment.user.login == 'shijiatongxue' &&
+      contains(github.event.issue.labels.*.name, 'wallpaper-review')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      needs_repack: ${{ steps.route.outputs.needs_repack }}
+      item_id: ${{ steps.meta.outputs.item_id }}
+      heic_name: ${{ steps.route.outputs.heic_name }}
+      stages_csv: ${{ steps.route.outputs.stages_csv }}
+
+    steps:
+      - name: Acknowledge comment immediately with 👀 reaction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+            -f content="eyes" >/dev/null 2>&1 || true
+
+      - name: 45s silent debounce window (auto-cancels if you add more comments)
+        run: |
+          echo "[INFO] Waiting 45s in case the owner adds follow-up comments..."
+          sleep 45
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract item_id from PR body
+        id: meta
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          m = re.search(r"<!--\s*4KBZ_ITEM_ID:([a-z0-9_]+)\s*-->", os.environ.get("ISSUE_BODY", ""))
+          if not m:
+              print("[INFO] No 4KBZ_ITEM_ID marker found; skipping.")
+              sys.exit(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"item_id={m.group(1)}\n")
+          PY
+
+      - name: Set up Python, Pillow, CloudBase CLI & gemini-api CLI
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          pip install --quiet pillow
+          npm install -g @cloudbase/cli
+          TAG=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/google-gemini/gemini-api-cli/releases/latest | sed 's|.*/||')
+          TAG="${TAG:-v0.5.0}"
+          curl -fsSL https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install.sh | GEMINI_VERSION="$TAG" bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch PR discussion history & staged plan, then route with Gemini 4
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stage/frames"
+
+          gh pr view "${{ github.event.issue.number }}" \
+            --repo "${{ github.repository }}" \
+            --json title,body,comments,headRefName > "$RUNNER_TEMP/pr.json"
+
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+            -A "4KBZ-AutoPipeline/1.0" \
+            -o "$RUNNER_TEMP/stage/theme_plan.json" \
+            "${CLOUDBASE_BASE}_staging/${ITEM_ID}/theme_plan.json"
+
+          python3 scripts/auto_pipeline/handle_review_comment.py \
+            --plan "$RUNNER_TEMP/stage/theme_plan.json" \
+            --pr-json "$RUNNER_TEMP/pr.json" \
+            --out-decision "$RUNNER_TEMP/decision.json" \
+            --out-plan "$RUNNER_TEMP/stage/theme_plan.json"
+
+          python3 - "$RUNNER_TEMP/decision.json" "$RUNNER_TEMP/stage/theme_plan.json" "$RUNNER_TEMP/pr.json" <<'PY'
+          import json, os, sys
+          dec = json.loads(open(sys.argv[1], encoding="utf-8").read())
+          plan = json.loads(open(sys.argv[2], encoding="utf-8").read())
+          pr = json.loads(open(sys.argv[3], encoding="utf-8").read())
+          needs_repack = "true" if dec["action"] in ("regen_all", "regen_stages") else "false"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"action={dec['action']}\n")
+              f.write(f"stages_csv={dec['stages_csv']}\n")
+              f.write(f"needs_repack={needs_repack}\n")
+              f.write(f"heic_name={plan['heic_name']}\n")
+              f.write(f"head_ref={pr['headRefName']}\n")
+          PY
+
+      - name: Handle reply_only
+        if: steps.route.outputs.action == 'reply_only'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - "$RUNNER_TEMP/decision.json" "$RUNNER_TEMP/reply_only.md" <<'PY'
+          import json, sys
+          from pathlib import Path
+          dec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          Path(sys.argv[2]).write_text(dec.get("reply_zh", "收到！") + "\n", encoding="utf-8")
+          PY
+          gh pr comment "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/reply_only.md"
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+            -f content="+1" >/dev/null 2>&1 || true
+
+      - name: Handle update_metadata (no image regeneration needed)
+        if: steps.route.outputs.action == 'update_metadata'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+          HEAD_REF: ${{ steps.route.outputs.head_ref }}
+        run: |
+          set -euo pipefail
+          git fetch origin "$HEAD_REF"
+          git checkout "$HEAD_REF"
+          python3 scripts/auto_pipeline/publish_wallpaper.py \
+            --mode prepare \
+            --plan "$RUNNER_TEMP/stage/theme_plan.json"
+          if ! git diff --quiet; then
+            git config user.name "4KBZ Wallpaper Bot"
+            git config user.email "release@4kbz.github.io"
+            git add configs/
+            git commit -m "chore(${ITEM_ID}): update wallpaper metadata per review feedback"
+            git push origin "$HEAD_REF"
+          fi
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          tcb hosting deploy "$RUNNER_TEMP/stage/theme_plan.json" "4kbz/_staging/${ITEM_ID}/theme_plan.json" -e "$TCB_ENV_ID"
+
+          python3 - "$RUNNER_TEMP/decision.json" "$RUNNER_TEMP/meta_reply.md" <<'PY'
+          import json, sys
+          from pathlib import Path
+          dec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          Path(sys.argv[2]).write_text("✅ " + dec.get("reply_zh", "已更新元数据！") + "\n", encoding="utf-8")
+          PY
+          gh pr comment "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/meta_reply.md"
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+            -f content="hooray" >/dev/null 2>&1 || true
+
+      - name: Notify 🚀 in-progress & regenerate frames
+        if: steps.route.outputs.needs_repack == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+          STAGES_CSV: ${{ steps.route.outputs.stages_csv }}
+          HEAD_REF: ${{ steps.route.outputs.head_ref }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+            -f content="rocket" >/dev/null 2>&1 || true
+          python3 - "$RUNNER_TEMP/decision.json" "$RUNNER_TEMP/ack_reply.md" <<'PY'
+          import json, sys
+          from pathlib import Path
+          dec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          ack = dec.get("ack_zh", "收到，正在重新生成...")
+          if not ack.startswith("🚀"):
+              ack = "🚀 " + ack
+          Path(sys.argv[2]).write_text(ack + "\n", encoding="utf-8")
+          PY
+          gh pr comment "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/ack_reply.md"
+
+          # Download existing frames with curl retries for partial regen
+          if [ "$STAGES_CSV" != "all" ]; then
+          python3 - "$CLOUDBASE_BASE" "$ITEM_ID" "$RUNNER_TEMP/stage" <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+          base, item_id, stage_dir = sys.argv[1], sys.argv[2], Path(sys.argv[3])
+          plan = json.loads((stage_dir / "theme_plan.json").read_text(encoding="utf-8"))
+          for st in plan["stages"]:
+              url = f"{base}_staging/{item_id}/frames/{st['filename']}"
+              dst = stage_dir / "frames" / st["filename"]
+              subprocess.run(
+                  [
+                      "curl", "-fsSL",
+                      "--retry", "5",
+                      "--retry-delay", "3",
+                      "--retry-all-errors",
+                      "-A", "4KBZ-AutoPipeline/1.0",
+                      "-o", str(dst),
+                      url,
+                  ],
+                  check=True,
+              )
+          PY
+          fi
+
+          python3 scripts/auto_pipeline/generate_frames.py \
+            --plan "$RUNNER_TEMP/stage/theme_plan.json" \
+            --out-dir "$RUNNER_TEMP/stage" \
+            --regen-stages "$STAGES_CSV"
+
+          # Sync any metadata changes into the PR branch too
+          git fetch origin "$HEAD_REF"
+          git checkout "$HEAD_REF"
+          python3 scripts/auto_pipeline/publish_wallpaper.py \
+            --mode prepare \
+            --plan "$RUNNER_TEMP/stage/theme_plan.json"
+          if ! git diff --quiet; then
+            git config user.name "4KBZ Wallpaper Bot"
+            git config user.email "release@4kbz.github.io"
+            git add configs/
+            git commit -m "chore(${ITEM_ID}): sync metadata after review regen"
+            git push origin "$HEAD_REF"
+          fi
+
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          tcb hosting deploy "$RUNNER_TEMP/stage" "4kbz/_staging/${ITEM_ID}" -e "$TCB_ENV_ID"
+          bash scripts/auto_pipeline/push_preview_assets.sh \
+            "$ITEM_ID" \
+            "$RUNNER_TEMP/stage" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          IMG_COUNT=$(python3 -c "s='$STAGES_CSV'; print(5 if s=='all' else len([x for x in s.split(',') if x.strip()]))")
+          python3 scripts/auto_pipeline/track_usage.py \
+            --item-id "$ITEM_ID" \
+            --images "$IMG_COUNT" \
+            --text-calls 1 \
+            --event-type regen \
+            --out-ledger "$RUNNER_TEMP/stage/usage_ledger.json" \
+            --out-md "$RUNNER_TEMP/stage/usage_summary.md" \
+            --deploy
+
+      - name: Upload refreshed frames artifact for HEIC repack
+        if: steps.route.outputs.needs_repack == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wallpaper-regen-${{ steps.meta.outputs.item_id }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/stage/theme_plan.json
+            ${{ runner.temp }}/stage/usage_summary.md
+            ${{ runner.temp }}/stage/frames/*.jpg
+          retention-days: 2
+
+  repack-heic-and-reply:
+    name: Repack .heic & Post Updated Preview to PR
+    needs: discuss-and-act
+    if: needs.discuss-and-act.outputs.needs_repack == 'true'
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download refreshed frames artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wallpaper-regen-${{ needs.discuss-and-act.outputs.item_id }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/stage
+
+      - name: Repack & verify .heic
+        run: |
+          set -euo pipefail
+          HEIC_NAME="${{ needs.discuss-and-act.outputs.heic_name }}"
+          swift scripts/auto_pipeline/build_dynamic_heic.swift \
+            "$RUNNER_TEMP/stage/frames" \
+            "$RUNNER_TEMP/stage/${HEIC_NAME}"
+
+      - name: Upload updated .heic to CloudBase 4kbz/_staging/
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          ITEM_ID: ${{ needs.discuss-and-act.outputs.item_id }}
+          HEIC_NAME: ${{ needs.discuss-and-act.outputs.heic_name }}
+        run: |
+          set -euo pipefail
+          npm install -g @cloudbase/cli
+          tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
+          tcb hosting deploy "$RUNNER_TEMP/stage/${HEIC_NAME}" "4kbz/_staging/${ITEM_ID}/${HEIC_NAME}" -e "$TCB_ENV_ID"
+
+      - name: Post refreshed preview to Review PR & react 🎉
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_ID: ${{ needs.discuss-and-act.outputs.item_id }}
+          STAGES_CSV: ${{ needs.discuss-and-act.outputs.stages_csv }}
+        run: |
+          set -euo pipefail
+          TS=$(date +%s)
+          PREVIEW_BASE="https://github.com/${{ github.repository }}/blob/preview-assets/${ITEM_ID}/"
+          python3 - "$PREVIEW_BASE" "$TS" "$STAGES_CSV" "$RUNNER_TEMP/stage/usage_summary.md" <<'PY'
+          import sys
+          from pathlib import Path
+          preview_base, ts, stages_csv, usage_file = sys.argv[1:5]
+          stages = [1, 2, 3, 4, 5] if stages_csv == "all" else [int(x) for x in stages_csv.split(",") if x.strip()]
+          gallery = "\n\n".join(
+              f"#### `#{n}` 更新后高清预览\n![#{n}]({preview_base}preview_{n}.jpg?raw=true&t={ts})"
+              for n in stages
+          )
+          usage_line = Path(usage_file).read_text(encoding="utf-8").strip() if Path(usage_file).exists() else ""
+          body = "\n".join([
+              f"🎉 已完成重新生成（范围：`{stages_csv}`）并重新封装校验 `.heic`！",
+              *([ "", usage_line ] if usage_line else []),
+              "",
+              f"![更新后的5时段预览]({preview_base}review_grid.jpg?raw=true&t={ts})",
+              "",
+              "<details>",
+              "<summary>🔍 展开查看本次重绘的 2560px 高清大图（PR 内直看）</summary>",
+              "",
+              gallery,
+              "",
+              "</details>",
+              "",
+              "- 满意直接点击 **Merge pull request** 自动上架；还有想法直接继续评论即可。",
+          ])
+          Path("/tmp/regen_reply.md").write_text(body, encoding="utf-8")
+          PY
+          gh pr comment "${{ github.event.issue.number }}" \
+            --repo "${{ github.repository }}" \
+            --body-file /tmp/regen_reply.md
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" \
+            -f content="hooray" >/dev/null 2>&1 || true
