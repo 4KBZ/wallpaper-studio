@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "冷嘎措贡嘎雪山",
+  "subtitle": "5 时段高原海子光影 · 从破晓微光到午夜星河倒影",
+  "strip_title": "冷嘎措贡嘎雪山五时段光影流转",
+  "hero_index": 2,
+  "out_dir": "posts/draft_lenggacuo_mount_gongga",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "高原破晓",
+      "desc": "破晓冷光漫过雪脊 · 平静海子倒映峰影",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "晴空正午",
+      "desc": "正午高原日光清朗 · 深蓝海子倒映主峰",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日照金山",
+      "desc": "斜阳轻染西坡雪壁 · 海子映出克制金光",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调暮色",
+      "desc": "暮蓝漫过高原海子 · 雪山静映深邃冷调",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星河",
+      "desc": "高原繁星悬于雪巅 · 静水微映清冷星影",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
