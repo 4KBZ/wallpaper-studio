@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.34",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "冰岛教堂山瀑布",
   "subtitle": "5 时段斯奈山光影流转 · 从清晨薄雾双瀑到午夜极光",
   "strip_title": "教堂山全天 5 时段光影流转",
   "hero_index": 4,
-  "out_dir": "posts/draft_kirkjufell_kirkjufellsfoss",
+  "out_dir": "posts/vol34_kirkjufell_kirkjufellsfoss",
   "stages": [
     {
       "slug": "dawn",
