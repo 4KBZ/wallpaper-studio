@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "米尔福德峡湾",
+  "subtitle": "5 时段教冠峰水影流转 · 从清晨薄雾到午夜星河",
+  "strip_title": "全天 5 时段峡湾教冠峰光影",
+  "hero_index": 2,
+  "out_dir": "posts/draft_milford_sound_mitre_peak",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "清晨薄雾",
+      "desc": "微凉晨光轻拂峭壁 · 峡湾薄雾缭绕水面",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "冷调正午",
+      "desc": "清冽日光洒向岩壁 · 深蓝水面静谧倒影",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "柔和日落",
+      "desc": "低斜暖金轻染峰顶 · 峡湾水面微泛余晖",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "静谧蓝调",
+      "desc": "天光渐沉深靛笼罩 · 山影水色融为一体",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星河",
+      "desc": "南半球微弱星光初现 · 静水夜幕克制幽深",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
