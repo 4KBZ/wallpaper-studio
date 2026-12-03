@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "元阳哈尼梯田",
+  "subtitle": "5 时段哈尼梯田光影流转 · 从云海微光到午夜星影",
+  "strip_title": "全天 5 时段元阳梯田光影流转",
+  "hero_index": 0,
+  "out_dir": "posts/draft_yuanyang_hani_terraces",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "清晨云海",
+      "desc": "云海漫过哀牢山谷 · 梯田泛起银蓝微光",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午水镜",
+      "desc": "正午天光通透明净 · 曲面水田映出淡蓝天色",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落碎金",
+      "desc": "西斜余晖轻染水面 · 层叠田埂勾勒柔和碎金",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调静谧",
+      "desc": "暮色退入冷蓝调性 · 山腰村寨隐约微弱灯火",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星影",
+      "desc": "星影轻落静水曲面 · 夜雾沉入深邃山谷",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
