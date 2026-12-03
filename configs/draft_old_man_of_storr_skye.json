@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "斯凯岛老人峰",
+  "subtitle": "5 时段高地光影流转 · 从海峡晨雾到玄武岩星空",
+  "strip_title": "斯凯岛老人峰全天 5 时段光影流转",
+  "hero_index": 0,
+  "out_dir": "posts/draft_old_man_of_storr_skye",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "晨雾初破",
+      "desc": "拉赛海峡海雾轻笼 · 晨光初染玄武岩柱",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午天光",
+      "desc": "高地流云漫过脊线 · 苔原与石柱静默对峙",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "暮色余晖",
+      "desc": "斜阳隐入西侧断崖 · 远海流云微染暖灰",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调时刻",
+      "desc": "蓝调暮色沉入海峡 · 孤峭岩群渐化剪影",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "静谧午夜",
+      "desc": "夜云微散星光低垂 · 玄武岩柱静立海风",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
