@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.44",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "米尔福德峡湾",
   "subtitle": "5 时段教冠峰水影流转 · 从清晨薄雾到午夜星河",
   "strip_title": "全天 5 时段峡湾教冠峰光影",
   "hero_index": 2,
-  "out_dir": "posts/draft_milford_sound_mitre_peak",
+  "out_dir": "posts/vol44_milford_sound_mitre_peak",
   "stages": [
     {
       "slug": "dawn",
