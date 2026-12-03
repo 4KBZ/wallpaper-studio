@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.42",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "阿勒泰禾木雪村",
   "subtitle": "5 时段雪谷光影流转 · 从哈登晨雾炊烟到雪夜星空",
   "strip_title": "禾木雪谷全天 5 时段光影流转",
   "hero_index": 0,
-  "out_dir": "posts/draft_hemu_snow_village",
+  "out_dir": "posts/vol42_hemu_snow_village",
   "stages": [
     {
       "slug": "dawn",
