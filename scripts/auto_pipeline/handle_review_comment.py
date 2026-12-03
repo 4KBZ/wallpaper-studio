@@ -57,10 +57,15 @@ def call_gemini_text(prompt: str, model: str = "gemini-4-hydrogen") -> str:
     return "\n".join(chunks)
 
 
+ALLOWED_COMMENT_AUTHORS = {"shijiatongxue", "github-actions", "github-actions[bot]"}
+
+
 def format_comments(comments: list[dict]) -> str:
     lines = []
-    for c in comments[-20:]:
+    for c in comments[-30:]:
         author = (c.get("author") or {}).get("login") or "unknown"
+        if author not in ALLOWED_COMMENT_AUTHORS:
+            continue
         body = (c.get("body") or "").strip()
         # Trim huge image markdown from bot comments to keep context crisp
         body = re.sub(r"!\[[^\]]*\]\([^\)]+\)", "[preview image]", body)
