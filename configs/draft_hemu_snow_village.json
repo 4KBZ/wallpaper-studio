@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "阿勒泰禾木雪村",
+  "subtitle": "5 时段雪谷光影流转 · 从哈登晨雾炊烟到雪夜星空",
+  "strip_title": "禾木雪谷全天 5 时段光影流转",
+  "hero_index": 0,
+  "out_dir": "posts/draft_hemu_snow_village",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "晨雾炊烟",
+      "desc": "薄雾漫过白桦雪谷 · 袅袅炊烟初起",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "晴雪正午",
+      "desc": "冬日暖阳轻覆雪坡 · 原木屋群错落",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "暮雪余晖",
+      "desc": "斜阳染暖远山雪脊 · 河谷渐入微阴",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调雪村",
+      "desc": "暮色沉入静谧雪原 · 零星微灯初亮",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "星夜雪谷",
+      "desc": "午夜雪谷寂静无声 · 微灯遥映寒星",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
