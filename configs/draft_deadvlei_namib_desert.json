@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "纳米比亚死亡谷",
+  "subtitle": "5 时段红沙丘光影流转 · 从晨曦斜影到沙漠星夜",
+  "strip_title": "死亡谷全天 5 时段极简光影流转",
+  "hero_index": 2,
+  "out_dir": "posts/draft_deadvlei_namib_desert",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "沙脊晨曦",
+      "desc": "晨光斜照高大沙脊 · 盐碱滩仍沉睡于冷影",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午白昼",
+      "desc": "高阳照亮白盐盘 · 枯树投下利落几何短影",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "暮色斜影",
+      "desc": "夕阳斜拉枯木长影 · 沙脊明暗锐利分割",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "沙海蓝调",
+      "desc": "暮色染蓝白盐盘 · 沙丘沉入柔和暗调",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星穹",
+      "desc": "沙漠暗夜星河微垂 · 枯木静立静谧沙海",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
