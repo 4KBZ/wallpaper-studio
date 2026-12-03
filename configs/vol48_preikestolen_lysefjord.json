@@ -1,11 +1,11 @@
 {
-  "vol": "DRAFT",
+  "vol": "Vol.48",
   "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
   "title": "吕瑟峡湾布道石",
   "subtitle": "5 时段绝壁光影流转 · 从峡湾晨雾到午夜星河",
   "strip_title": "布道石全天 5 时段冷峻光影流转",
   "hero_index": 2,
-  "out_dir": "posts/draft_preikestolen_lysefjord",
+  "out_dir": "posts/vol48_preikestolen_lysefjord",
   "stages": [
     {
       "slug": "dawn",
