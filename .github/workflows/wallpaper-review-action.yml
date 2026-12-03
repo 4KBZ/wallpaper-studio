@@ -33,7 +33,7 @@ env:
 
 jobs:
   publish-on-merge:
-    name: Publish Merged Wallpaper to CloudBase & Website
+    name: Publish Merged Wallpaper(s) to CloudBase & Website
     if: >-
       (github.event_name == 'workflow_dispatch' && github.actor == 'shijiatongxue') ||
       (github.event_name == 'pull_request' &&
@@ -42,37 +42,13 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'wallpaper-review'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
 
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
           ref: main
-
-      - name: Extract wallpaper item_id from PR body or dispatch input
-        id: meta
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          INPUT_ITEM_ID: ${{ inputs.publish_item_id }}
-          PR_NUM: ${{ github.event.pull_request.number || inputs.pr_number }}
-        run: |
-          python3 - <<'PY'
-          import os, re, sys
-          item_id = os.environ.get("INPUT_ITEM_ID", "").strip()
-          if not item_id:
-              body = os.environ.get("PR_BODY", "")
-              m = re.search(r"<!--\s*4KBZ_ITEM_ID:([a-z0-9_]+)\s*-->", body)
-              if not m:
-                  print("::error::Could not find 4KBZ_ITEM_ID marker in PR body")
-                  sys.exit(1)
-              item_id = m.group(1)
-          pr_num = os.environ.get("PR_NUM", "").strip()
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-              f.write(f"item_id={item_id}\n")
-              f.write(f"pr_number={pr_num}\n")
-          print(f"[INFO] Publishing wallpaper: {item_id} (pr={pr_num or 'none'})")
-          PY
 
       - name: Set up Python & CloudBase CLI
         uses: actions/setup-python@v5
@@ -82,133 +58,166 @@ jobs:
       - name: Install CloudBase CLI
         run: npm install -g @cloudbase/cli
 
-      - name: Publish wallpaper assets & catalog.json to CloudBase /4kbz/
+      - name: Sweep & publish all merged unpublished wallpaper PRs serially
         env:
           GH_TOKEN: ${{ github.token }}
+          WEBSITE_DEPLOY_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
-          ITEM_ID: ${{ steps.meta.outputs.item_id }}
+          INPUT_ITEM_ID: ${{ inputs.publish_item_id }}
+          INPUT_PR_NUM: ${{ inputs.pr_number }}
+          EVENT_PR_NUM: ${{ github.event.pull_request.number }}
+          EVENT_PR_BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tcb login --apiKeyId "$TCB_SECRET_ID" --apiKey "$TCB_SECRET_KEY"
-          python3 scripts/auto_pipeline/publish_wallpaper.py \
-            --mode publish \
-            --item-id "$ITEM_ID" \
-            --work-dir "$RUNNER_TEMP/publish" \
-            --out-catalog "$RUNNER_TEMP/publish/catalog.json"
 
-          if ! git diff --quiet || [ -n "$(git status --porcelain configs/)" ]; then
-            SUMMARY_JSON="$RUNNER_TEMP/publish/publish_summary.json"
-            VOL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['vol'])")
-            TITLE=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['title'])")
-            git config user.name "4KBZ Auto Publisher"
-            git config user.email "release@4kbz.github.io"
-            git add -A configs/
-            git commit -m "docs(${VOL}): finalize ${TITLE} config"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          fi
-
-      - name: Prune 2560px PR previews on preview-assets (keep review_grid.jpg)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ITEM_ID: ${{ steps.meta.outputs.item_id }}
-        run: |
-          bash scripts/auto_pipeline/push_preview_assets.sh \
-            "$ITEM_ID" \
-            --prune-hd \
-            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" || true
-
-      - name: Sync catalog.json to official website (4KBZ/4kbz.github.io) & org README
-        env:
-          GH_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::WEBSITE_DEPLOY_TOKEN not set — skipping 4KBZ/4kbz.github.io sync."
-            exit 0
-          fi
-
-          SUMMARY_JSON="$RUNNER_TEMP/publish/publish_summary.json"
-          VOL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['vol'])")
-          TITLE=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['title'])")
-          TOTAL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['total_wallpapers'])")
-
-          SITE_DIR="$RUNNER_TEMP/4kbz.github.io"
-          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/4KBZ/4kbz.github.io.git" "$SITE_DIR"
-          cp "$RUNNER_TEMP/publish/catalog.json" "$SITE_DIR/public/catalog.json"
-          cd "$SITE_DIR"
-          if ! git diff --quiet; then
-            git config user.name "4KBZ Auto Publisher"
-            git config user.email "release@4kbz.github.io"
-            git add public/catalog.json
-            git commit -m "content(${VOL}): publish ${TITLE} 4K dynamic wallpaper"
-            git push origin main
-          fi
-
-          ORG_DIR="$RUNNER_TEMP/org-profile"
-          if git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/4KBZ/.github.git" "$ORG_DIR" 2>/dev/null; then
-            python3 - "$ORG_DIR/profile/README.md" "$TOTAL" <<'PY'
-          import re, sys
+          python3 - <<'PY'
+          import json, os, re, subprocess
           from pathlib import Path
-          p = Path(sys.argv[1])
-          total = sys.argv[2]
-          if p.exists():
-              txt = p.read_text(encoding="utf-8")
-              new_txt = re.sub(r"\d+\s*套", f"{total} 套", txt)
-              if new_txt != txt:
-                  p.write_text(new_txt, encoding="utf-8")
+
+          repo = os.environ["REPO"]
+          input_id = (os.environ.get("INPUT_ITEM_ID") or "").strip()
+          input_pr = (os.environ.get("INPUT_PR_NUM") or "").strip()
+          event_pr = (os.environ.get("EVENT_PR_NUM") or "").strip()
+          event_body = os.environ.get("EVENT_PR_BODY") or ""
+
+          targets = []
+          seen_ids = set()
+
+          if input_id and input_id.lower() != "sweep":
+              targets.append((input_pr, input_id))
+              seen_ids.add(input_id)
+          else:
+              if event_pr:
+                  m = re.search(r"<!--\s*4KBZ_ITEM_ID:([a-z0-9_]+)\s*-->", event_body)
+                  if m:
+                      targets.append((event_pr, m.group(1)))
+                      seen_ids.add(m.group(1))
+              raw = subprocess.check_output(
+                  ["gh", "pr", "list", "--repo", repo, "--state", "merged",
+                   "--label", "wallpaper-review", "--json", "number,body", "--limit", "50"],
+                  text=True,
+              )
+              prs = sorted(json.loads(raw), key=lambda x: int(x["number"]))
+              for pr in prs:
+                  m = re.search(r"<!--\s*4KBZ_ITEM_ID:([a-z0-9_]+)\s*-->", pr.get("body") or "")
+                  if m and m.group(1) not in seen_ids:
+                      targets.append((str(pr["number"]), m.group(1)))
+                      seen_ids.add(m.group(1))
+
+          if not targets:
+              print("[INFO] No unpublished merged wallpaper PRs found.")
+              raise SystemExit(0)
+
+          runner_temp = Path(os.environ["RUNNER_TEMP"])
+          out_catalog = runner_temp / "publish" / "catalog.json"
+          published_summaries = []
+
+          for pr_num, item_id in targets:
+              print(f"\n========== Publishing {item_id} (PR #{pr_num or 'manual'}) ==========")
+              work_dir = runner_temp / "publish" / item_id
+              subprocess.run(
+                  [
+                      "python3", "scripts/auto_pipeline/publish_wallpaper.py",
+                      "--mode", "publish",
+                      "--item-id", item_id,
+                      "--work-dir", str(work_dir),
+                      "--out-catalog", str(out_catalog),
+                  ],
+                  check=True,
+              )
+              summary = json.loads((work_dir / "publish_summary.json").read_text(encoding="utf-8"))
+              published_summaries.append((pr_num, item_id, summary))
+
+              diff_rc = subprocess.run(["git", "diff", "--quiet"]).returncode
+              status_out = subprocess.check_output(["git", "status", "--porcelain", "configs/"], text=True).strip()
+              if diff_rc != 0 or status_out:
+                  subprocess.run(["git", "config", "user.name", "4KBZ Auto Publisher"], check=True)
+                  subprocess.run(["git", "config", "user.email", "release@4kbz.github.io"], check=True)
+                  subprocess.run(["git", "add", "-A", "configs/"], check=True)
+                  subprocess.run(["git", "commit", "-m", f"docs({summary['vol']}): finalize {summary['title']} config"], check=True)
+                  subprocess.run(["git", "pull", "--rebase", "origin", "main"], check=True)
+                  subprocess.run(["git", "push", "origin", "HEAD:main"], check=True)
+
+              if pr_num:
+                  msg = (
+                      f"✅ **{summary['vol']} · {summary['title']}** 已随 PR 合入自动上架完成！"
+                      f"（当前云端共 **{summary['total_wallpapers']} 套**，`.heic` 大小 {summary['heic_mb']} MB）\n"
+                      "- CloudBase `/4kbz/`：已刷新（macOS 客户端立即可见）\n"
+                      "- 官网 `https://4kbz.github.io`：即将同步最新 `catalog.json` 并触发自动部署"
+                  )
+                  subprocess.run(["gh", "pr", "comment", pr_num, "--repo", repo, "--body", msg], check=False)
+                  subprocess.run(
+                      ["gh", "pr", "edit", pr_num, "--repo", repo, "--add-label", "published", "--remove-label", "wallpaper-review"],
+                      check=False,
+                  )
+
+              subprocess.run(
+                  ["tcb", "hosting", "delete", f"4kbz/_staging/{item_id}", "-e", os.environ["TCB_ENV_ID"]],
+                  check=False,
+              )
+
+          gh_token = os.environ["GH_TOKEN"]
+          prev_dir = runner_temp / "preview_clean"
+          clone_rc = subprocess.run(
+              ["git", "clone", "--depth", "1", "--branch", "preview-assets",
+               f"https://x-access-token:{gh_token}@github.com/{repo}.git", str(prev_dir)],
+              capture_output=True,
+          ).returncode
+          if clone_rc == 0:
+              removed = False
+              for _, item_id, _ in published_summaries:
+                  if (prev_dir / item_id).exists():
+                      subprocess.run(["git", "-C", str(prev_dir), "rm", "-rf", item_id], check=True)
+                      removed = True
+              if removed:
+                  subprocess.run(["git", "-C", str(prev_dir), "config", "user.name", "4KBZ Auto Publisher"], check=True)
+                  subprocess.run(["git", "-C", str(prev_dir), "config", "user.email", "release@4kbz.github.io"], check=True)
+                  subprocess.run(["git", "-C", str(prev_dir), "commit", "-m", "cleanup: remove PR previews after publish"], check=True)
+                  subprocess.run(["git", "-C", str(prev_dir), "push", "origin", "preview-assets"], check=False)
+
+          web_token = (os.environ.get("WEBSITE_DEPLOY_TOKEN") or "").strip()
+          if web_token and out_catalog.exists():
+              last_summary = published_summaries[-1][2]
+              vols = ", ".join(s["vol"] for _, _, s in published_summaries)
+              total = last_summary["total_wallpapers"]
+
+              site_dir = runner_temp / "4kbz.github.io"
+              subprocess.run(
+                  ["git", "clone", "--depth", "1",
+                   f"https://x-access-token:{web_token}@github.com/4KBZ/4kbz.github.io.git", str(site_dir)],
+                  check=True,
+              )
+              (site_dir / "public" / "catalog.json").write_bytes(out_catalog.read_bytes())
+              if subprocess.run(["git", "-C", str(site_dir), "diff", "--quiet"]).returncode != 0:
+                  subprocess.run(["git", "-C", str(site_dir), "config", "user.name", "4KBZ Auto Publisher"], check=True)
+                  subprocess.run(["git", "-C", str(site_dir), "config", "user.email", "release@4kbz.github.io"], check=True)
+                  subprocess.run(["git", "-C", str(site_dir), "add", "public/catalog.json"], check=True)
+                  subprocess.run(["git", "-C", str(site_dir), "commit", "-m", f"content({vols}): publish {len(published_summaries)} wallpaper(s) (total {total})"], check=True)
+                  subprocess.run(["git", "-C", str(site_dir), "push", "origin", "main"], check=True)
+
+              org_dir = runner_temp / "org-profile"
+              if subprocess.run(
+                  ["git", "clone", "--depth", "1",
+                   f"https://x-access-token:{web_token}@github.com/4KBZ/.github.git", str(org_dir)],
+                  capture_output=True,
+              ).returncode == 0:
+                  readme = org_dir / "profile" / "README.md"
+                  if readme.exists():
+                      old_r = readme.read_text(encoding="utf-8")
+                      new_r = re.sub(r"\d+\s*套", f"{total} 套", old_r)
+                      if new_r != old_r:
+                          readme.write_text(new_r, encoding="utf-8")
+                          subprocess.run(["git", "-C", str(org_dir), "config", "user.name", "4KBZ Auto Publisher"], check=True)
+                          subprocess.run(["git", "-C", str(org_dir), "config", "user.email", "release@4kbz.github.io"], check=True)
+                          subprocess.run(["git", "-C", str(org_dir), "add", "profile/README.md"], check=True)
+                          subprocess.run(["git", "-C", str(org_dir), "commit", "-m", f"docs: update wallpaper collection count to {total}"], check=True)
+                          subprocess.run(["git", "-C", str(org_dir), "push", "origin", "main"], check=False)
+
+          print(f"[DONE] Published {len(published_summaries)} wallpaper(s) successfully!")
           PY
-            cd "$ORG_DIR"
-            if ! git diff --quiet; then
-              git config user.name "4KBZ Auto Publisher"
-              git config user.email "release@4kbz.github.io"
-              git add profile/README.md
-              git commit -m "docs: update wallpaper collection count to ${TOTAL}"
-              git push origin main || true
-            fi
-          fi
-
-      - name: Comment published confirmation on PR
-        if: steps.meta.outputs.pr_number != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ steps.meta.outputs.pr_number }}
-        run: |
-          set -euo pipefail
-          SUMMARY_JSON="$RUNNER_TEMP/publish/publish_summary.json"
-          VOL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['vol'])")
-          TITLE=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['title'])")
-          TOTAL=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['total_wallpapers'])")
-          HEIC_MB=$(python3 -c "import json; print(json.load(open('$SUMMARY_JSON'))['heic_mb'])")
-
-          gh pr comment "$PR_NUM" \
-            --repo "${{ github.repository }}" \
-            --body "$(printf '✅ **%s · %s** 已随 PR 合入自动上架完成！（当前云端共 **%s 套**，`.heic` 大小 %s MB）\n- CloudBase `/4kbz/`：已刷新（macOS 客户端立即可见）\n- 官网 `https://4kbz.github.io`：已推送 `public/catalog.json` 并触发自动部署' "$VOL" "$TITLE" "$TOTAL" "$HEIC_MB")"
-          gh pr edit "$PR_NUM" \
-            --repo "${{ github.repository }}" \
-            --add-label "published" \
-            --remove-label "wallpaper-review" || true
-
-      - name: Burn-after-reading cleanup (delete preview-assets & CloudBase _staging for published item)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ITEM_ID: ${{ steps.meta.outputs.item_id }}
-        run: |
-          set -euo pipefail
-          WORK="$(mktemp -d)"
-          if git clone --depth 1 --branch preview-assets "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$WORK/previews" 2>/dev/null; then
-            cd "$WORK/previews"
-            if [ -d "$ITEM_ID" ]; then
-              git rm -rf "$ITEM_ID"
-              git config user.name "4KBZ Auto Publisher"
-              git config user.email "release@4kbz.github.io"
-              git commit -m "cleanup(${ITEM_ID}): remove PR preview images after publish"
-              git push origin preview-assets || true
-            fi
-          fi
-          rm -rf "$WORK"
-          tcb hosting delete "4kbz/_staging/${ITEM_ID}" -e "$TCB_ENV_ID" || true
 
   cleanup-closed-draft:
     name: Clean Up Discarded Draft Previews & Staging
