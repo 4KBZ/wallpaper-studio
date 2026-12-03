@@ -164,6 +164,7 @@ jobs:
                           "gh", "issue", "list",
                           "--repo", repo,
                           "--state", "open",
+                          "--author", "shijiatongxue",
                           "--label", "wallpaper-idea",
                           "--json", "number,title,body,labels,createdAt",
                           "--limit", "30",
