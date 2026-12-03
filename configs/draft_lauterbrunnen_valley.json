@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "劳特布龙嫩瀑布谷",
+  "subtitle": "5 时段峡谷光影流转 · 从晨雾飞瀑到午夜星河",
+  "strip_title": "全天 5 时段峡谷光影流转",
+  "hero_index": 4,
+  "out_dir": "posts/draft_lauterbrunnen_valley",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "拂晓晨雾",
+      "desc": "轻雾漫过U型谷底 · 远峰初染淡粉晨曦",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午晴空",
+      "desc": "天光垂落绝壁飞瀑 · 冰川雪岭层次分明",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落余晖",
+      "desc": "夕照轻抚阿尔卑斯雪峰 · 深谷渐沉冷影",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调微光",
+      "desc": "深青暮色笼罩峭壁 · 谷底木屋点亮微灯",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星河",
+      "desc": "繁星静悬冰川绝壁 · 幽谷零星暖光入梦",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
