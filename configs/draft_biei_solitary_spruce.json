@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "美瑛雪原孤树",
+  "subtitle": "5 时段极简雪丘光影 · 从粉金晨雪到深靛星夜",
+  "strip_title": "美瑛雪丘全天 5 时段光影流转",
+  "hero_index": 4,
+  "out_dir": "posts/draft_biei_solitary_spruce",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "粉金晨雪",
+      "desc": "粉金晨雪微亮 · 淡粉天幕薄雾轻笼",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "蓝白正午",
+      "desc": "冷白冬日晴雪 · 蓝白长空大面积留白",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "暖杏斜阳",
+      "desc": "暖杏斜阳映雪坡 · 孤树拉出长长冷影",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "钴蓝暮雪",
+      "desc": "钴蓝暮色沉降 · 雪丘化作冷调静谧轮廓",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "深靛星夜",
+      "desc": "深靛冬夜星稀 · 月下雪原静谧深邃",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
