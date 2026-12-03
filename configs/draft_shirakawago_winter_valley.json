@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "白川乡合掌村冬雪",
+  "subtitle": "5 时段山谷雪村光影 · 从晨雾茅屋到静谧雪夜星空",
+  "strip_title": "白川乡雪谷 5 时段光影流转",
+  "hero_index": 3,
+  "out_dir": "posts/draft_shirakawago_winter_valley",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "晨雾初雪",
+      "desc": "冷蓝晨雾漫过庄川 · 远山雪脊初染微光",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "冬日晴雪",
+      "desc": "柔白冬光铺满山谷 · 厚雪覆顶静谧开阔",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "暮色雪坡",
+      "desc": "残阳掠过西侧雪岭 · 茅屋檐下渐次亮灯",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调暖窗",
+      "desc": "深蓝暮色笼罩山谷 · 纸窗透出克制暖黄",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "雪夜星河",
+      "desc": "月色清冷星辰稀疏 · 整座雪村沉入静夜",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
