@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "大瑟尔比克斯比桥",
+  "subtitle": "5 时段太平洋海岸光影 · 从清晨海雾到午夜星空",
+  "strip_title": "大瑟尔海岸 · 5 时段光影流转",
+  "hero_index": 2,
+  "out_dir": "posts/draft_big_sur_bixby_bridge",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "清晨海雾",
+      "desc": "海岸薄雾漫过峡谷 · 拱桥在微光中显现",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午晴空",
+      "desc": "晴朗海天一线铺展 · 拱桥轮廓克制沉静",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落余晖",
+      "desc": "西沉斜阳轻染桥身 · 海岸山岬笼入暖金",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调暮色",
+      "desc": "暮色沉入深海沟壑 · 天际保留微弱冷光",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星空",
+      "desc": "太平洋夜空星点微明 · 海崖桥影静谧安宁",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
