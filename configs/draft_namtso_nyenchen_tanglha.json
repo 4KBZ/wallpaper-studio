@@ -1,0 +1,46 @@
+{
+  "vol": "DRAFT",
+  "kicker": "MACBOOK 4K DYNAMIC WALLPAPER",
+  "title": "纳木错念青唐古拉",
+  "subtitle": "5 时段高原圣湖流转 · 从清晨微光到午夜星河",
+  "strip_title": "纳木错 5 时段高原圣湖光影流转",
+  "hero_index": 4,
+  "out_dir": "posts/draft_namtso_nyenchen_tanglha",
+  "stages": [
+    {
+      "slug": "dawn",
+      "time": "06:30",
+      "label": "晨曦微光",
+      "desc": "冷粉微光轻抚雪峰 · 薄雾浮于静谧湖面",
+      "path": "frames/01_dawn.jpg"
+    },
+    {
+      "slug": "midday",
+      "time": "12:00",
+      "label": "正午天湖",
+      "desc": "高原澄澈晴空朗照 · 深蓝圣湖延展雪山",
+      "path": "frames/02_midday.jpg"
+    },
+    {
+      "slug": "sunset",
+      "time": "18:30",
+      "label": "日落金山",
+      "desc": "克制暖金斜映连绵雪岭 · 湖水归于沉静",
+      "path": "frames/03_sunset.jpg"
+    },
+    {
+      "slug": "bluehour",
+      "time": "20:30",
+      "label": "蓝调暮色",
+      "desc": "深靛天幕低垂圣湖 · 雪山轮廓静谧肃穆",
+      "path": "frames/04_bluehour.jpg"
+    },
+    {
+      "slug": "midnight",
+      "time": "00:00",
+      "label": "午夜星河",
+      "desc": "清澈高原繁星缀夜 · 湖面映出微光倒影",
+      "path": "frames/05_midnight.jpg"
+    }
+  ]
+}
