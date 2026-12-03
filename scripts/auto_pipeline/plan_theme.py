@@ -185,12 +185,15 @@ AESTHETIC & ANTI-AI-LOOK PHOTOGRAPHY REQUIREMENTS (CRITICAL):
    - Composition: Wide 16:9 landscape photography, generous calm sky/water negative space for macOS desktop icons, eye-friendly low-to-moderate contrast, NO people/tourists, NO text/watermarks.
 4. Stage 2 (Midday, 12:00) is the BASE REFERENCE FRAME. Make it look like an authentic, calm National Geographic / Magnum documentary landscape photograph, grounded in real-world geography.
 5. Stages 1, 3, 4, 5 (`dawn`, `sunset`, `bluehour`, `midnight`) will be generated using Stage 2 as a reference image. Keep camera angle, horizon, and landmark silhouettes 100% locked while changing sky, cloud formations, shadows, and lighting naturally (avoid neon sunsets or overly bright glowing artificial lights; keep midnight stars subtle and realistic like a real long-exposure RAW photo).
-6. Return ONLY a single valid JSON object (no commentary outside JSON) with this exact schema:
+6. Return ONLY a single valid JSON object (no commentary outside JSON) with this exact bilingual (Chinese + English) schema:
 {{
   "slug": "short_english_snake_case_slug",
   "title": "简短中文标题（4-8字，如：劳特布龙嫩瀑布谷）",
+  "title_en": "Concise natural English title (2-5 words, e.g., Lauterbrunnen Valley)",
   "location": "国家 · 具体地名（如：瑞士 · 伯尔尼高地）",
+  "location_en": "Country · Specific Region (e.g., Switzerland · Bernese Oberland)",
   "subtitle": "一句话中文副标题（15-24字，如：5 时段峡谷光影流转 · 从晨雾瀑布到午夜星河）",
+  "subtitle_en": "Concise English subtitle (8-14 words, e.g., 5 solar stages · From valley morning mist to starry midnight)",
   "strip_title": "全天 5 时段光影流转标题（10-16字）",
   "hero_index": 4,
   "stages": [
@@ -198,35 +201,45 @@ AESTHETIC & ANTI-AI-LOOK PHOTOGRAPHY REQUIREMENTS (CRITICAL):
       "slug": "dawn",
       "time": "06:30",
       "label": "4字中文时段名",
+      "label_en": "2-3 word English stage name (e.g., Misty Dawn)",
       "desc": "12-18字中文光影描述（用 · 分隔两短句）",
+      "desc_en": "Concise English lighting caption (6-12 words, separated by ·)",
       "prompt": "Detailed English prompt for 06:30 dawn stage (reference-locked to midday)"
     }},
     {{
       "slug": "midday",
       "time": "12:00",
       "label": "4字中文时段名",
+      "label_en": "2-3 word English stage name (e.g., Crisp Midday)",
       "desc": "12-18字中文光影描述",
+      "desc_en": "Concise English lighting caption (6-12 words)",
       "prompt": "Detailed English prompt for 12:00 midday BASE REFERENCE FRAME (16:9 widescreen, eye-friendly natural lighting)"
     }},
     {{
       "slug": "sunset",
       "time": "18:30",
       "label": "4字中文时段名",
+      "label_en": "2-3 word English stage name (e.g., Golden Sunset)",
       "desc": "12-18字中文光影描述",
+      "desc_en": "Concise English lighting caption (6-12 words)",
       "prompt": "Detailed English prompt for 18:30 golden sunset stage (reference-locked to midday)"
     }},
     {{
       "slug": "bluehour",
       "time": "20:30",
       "label": "4字中文时段名",
+      "label_en": "2-3 word English stage name (e.g., Blue Hour)",
       "desc": "12-18字中文光影描述",
+      "desc_en": "Concise English lighting caption (6-12 words)",
       "prompt": "Detailed English prompt for 20:30 twilight blue hour stage (reference-locked to midday)"
     }},
     {{
       "slug": "midnight",
       "time": "00:00",
       "label": "4字中文时段名",
+      "label_en": "2-3 word English stage name (e.g., Starry Midnight)",
       "desc": "12-18字中文光影描述",
+      "desc_en": "Concise English lighting caption (6-12 words)",
       "prompt": "Detailed English prompt for 00:00 quiet midnight starry night stage (reference-locked to midday)"
     }}
   ]
@@ -274,22 +287,26 @@ def main():
     normalized_stages = []
     for idx, (filename, expected_slug, default_time) in enumerate(STAGE_META):
         st = stages_in[idx]
-        normalized_stages.append(
-            {
-                "index": idx,
-                "stage_number": idx + 1,
-                "filename": filename,
-                "slug": expected_slug,
-                "time": st.get("time") or default_time,
-                "label": st["label"],
-                "desc": st["desc"],
-                "prompt": st["prompt"],
-            }
-        )
+        stage_obj = {
+            "index": idx,
+            "stage_number": idx + 1,
+            "filename": filename,
+            "slug": expected_slug,
+            "time": st.get("time") or default_time,
+            "label": st["label"],
+            "desc": st["desc"],
+            "prompt": st["prompt"],
+        }
+        if st.get("label_en"):
+            stage_obj["label_en"] = str(st["label_en"]).strip()
+        if st.get("desc_en"):
+            stage_obj["desc_en"] = str(st["desc_en"]).strip()
+        normalized_stages.append(stage_obj)
 
     hero_idx = int(plan.get("hero_index", 4))
     hero_idx = max(0, min(4, hero_idx))
 
+    fallback_title_en = " ".join(p.capitalize() for p in slug.split("_") if p) or "Scenic Landscape"
     final_plan = {
         "vol_num": vol_num,
         "vol": vol_str,
@@ -298,8 +315,11 @@ def main():
         "folder_name": pascal,
         "heic_name": heic_name,
         "title": plan["title"],
+        "title_en": str(plan.get("title_en") or fallback_title_en).strip(),
         "location": plan["location"],
+        "location_en": str(plan.get("location_en") or "").strip(),
         "subtitle": plan["subtitle"],
+        "subtitle_en": str(plan.get("subtitle_en") or "").strip(),
         "strip_title": plan.get("strip_title", f"全天 5 时段{plan['title']}光影流转"),
         "hero_index": hero_idx,
         "created_at": now_cn.isoformat(timespec="seconds"),

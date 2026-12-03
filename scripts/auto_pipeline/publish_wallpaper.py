@@ -243,16 +243,19 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
 
     stages = []
     for st in plan["stages"]:
-        stages.append(
-            {
-                "index": st["index"],
-                "time": st["time"],
-                "hour": parse_hour(st["time"]),
-                "label": st["label"],
-                "desc": st["desc"],
-                "previewURL": f"wallpapers/{plan['id']}/preview_{st['stage_number']}.jpg?v=2560",
-            }
-        )
+        st_entry = {
+            "index": st["index"],
+            "time": st["time"],
+            "hour": parse_hour(st["time"]),
+            "label": st["label"],
+            "desc": st["desc"],
+            "previewURL": f"wallpapers/{plan['id']}/preview_{st['stage_number']}.jpg?v=2560",
+        }
+        if st.get("label_en"):
+            st_entry["labelEn"] = st["label_en"]
+        if st.get("desc_en"):
+            st_entry["descEn"] = st["desc_en"]
+        stages.append(st_entry)
 
     entry = {
         "id": plan["id"],
@@ -268,6 +271,12 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
         "heicURL": f"wallpapers/{plan['id']}/{heic_name}",
         "stages": stages,
     }
+    if plan.get("title_en"):
+        entry["titleEn"] = plan["title_en"]
+    if plan.get("subtitle_en"):
+        entry["subtitleEn"] = plan["subtitle_en"]
+    if plan.get("location_en"):
+        entry["locationEn"] = plan["location_en"]
 
     replaced = False
     for idx, existing in enumerate(wallpapers):
