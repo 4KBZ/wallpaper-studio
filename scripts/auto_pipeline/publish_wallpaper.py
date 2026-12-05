@@ -326,15 +326,18 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
             ["tcb", "hosting", "deploy", str(wp_dir), f"4kbz/wallpapers/{plan['id']}", "-e", CLOUDBASE_ENV],
             check=True,
         )
-        vault_secret = (os.environ.get("VAULT_SECRET") or "").strip()
         heic_local = wp_dir / heic_name
-        if vault_secret and heic_local.exists():
-            vh = hmac.new(vault_secret.encode("utf-8"), plan["id"].encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+        if heic_local.exists():
             subprocess.run(
-                ["tcb", "hosting", "deploy", str(heic_local), f"4kbz/v/{vh}.heic", "-e", CLOUDBASE_ENV],
+                [
+                    "tcb", "storage", "objects", "upload",
+                    str(heic_local), f"heic/{plan['id']}.heic",
+                    "-b", "fourkbz-vault",
+                    "-e", CLOUDBASE_ENV,
+                ],
                 check=True,
             )
-            print(f"[OK] Deployed vaulted HEIC -> 4kbz/v/{vh}.heic")
+            print(f"[OK] Uploaded private HEIC -> fourkbz-vault/heic/{plan['id']}.heic")
         subprocess.run(
             ["tcb", "hosting", "deploy", str(out_catalog), "4kbz/catalog.json", "-e", CLOUDBASE_ENV],
             check=True,
