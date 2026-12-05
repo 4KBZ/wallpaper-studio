@@ -10,6 +10,8 @@ Two-mode publisher for the 4KBZ PR-based wallpaper pipeline:
 
 import argparse
 import datetime
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -295,7 +297,28 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
 
     out_catalog.parent.mkdir(parents=True, exist_ok=True)
     out_catalog.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"[OK] Updated catalog.json ({len(wallpapers)} wallpapers) -> {out_catalog}")
+
+    # Build stripped v2 client catalog & public web catalog (zero heicURL/heicFileName)
+    stripped_wps = [
+        {k: v for k, v in wp.items() if k not in ("heicURL", "heicFileName")}
+        for wp in wallpapers
+    ]
+    out_catalog_v2 = out_catalog.parent / "catalog_v2.json"
+    catalog_v2 = {
+        **catalog,
+        "version": 2,
+        "downloadEndpoint": "https://cloudbase-sh-d1gv5ic4p909e0a3c.service.tcloudbase.com/4kbz-api/wallpaper-url",
+        "wallpapers": stripped_wps,
+    }
+    out_catalog_v2.write_text(json.dumps(catalog_v2, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    out_catalog_web = out_catalog.parent / "catalog_web.json"
+    catalog_web = {
+        **catalog,
+        "wallpapers": stripped_wps,
+    }
+    out_catalog_web.write_text(json.dumps(catalog_web, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"[OK] Updated catalog.json, catalog_v2.json, catalog_web.json ({len(wallpapers)} wallpapers)")
 
     if not dry_run:
         # Strictly deploy under 4kbz/ sub-path — NEVER touch root /
@@ -303,11 +326,24 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
             ["tcb", "hosting", "deploy", str(wp_dir), f"4kbz/wallpapers/{plan['id']}", "-e", CLOUDBASE_ENV],
             check=True,
         )
+        vault_secret = (os.environ.get("VAULT_SECRET") or "").strip()
+        heic_local = wp_dir / heic_name
+        if vault_secret and heic_local.exists():
+            vh = hmac.new(vault_secret.encode("utf-8"), plan["id"].encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+            subprocess.run(
+                ["tcb", "hosting", "deploy", str(heic_local), f"4kbz/v/{vh}.heic", "-e", CLOUDBASE_ENV],
+                check=True,
+            )
+            print(f"[OK] Deployed vaulted HEIC -> 4kbz/v/{vh}.heic")
         subprocess.run(
             ["tcb", "hosting", "deploy", str(out_catalog), "4kbz/catalog.json", "-e", CLOUDBASE_ENV],
             check=True,
         )
-        print(f"[OK] Deployed 4kbz/wallpapers/{plan['id']} and 4kbz/catalog.json to CloudBase")
+        subprocess.run(
+            ["tcb", "hosting", "deploy", str(out_catalog_v2), "4kbz/catalog_v2.json", "-e", CLOUDBASE_ENV],
+            check=True,
+        )
+        print(f"[OK] Deployed 4kbz/wallpapers/{plan['id']}, catalog.json, and catalog_v2.json to CloudBase")
 
     write_vol_config(plan)
     update_publish_catalog_def(plan)

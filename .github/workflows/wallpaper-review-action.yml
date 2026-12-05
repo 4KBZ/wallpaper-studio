@@ -64,6 +64,7 @@ jobs:
           WEBSITE_DEPLOY_TOKEN: ${{ secrets.WEBSITE_DEPLOY_TOKEN }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
           INPUT_ITEM_ID: ${{ inputs.publish_item_id }}
           INPUT_PR_NUM: ${{ inputs.pr_number }}
           EVENT_PR_NUM: ${{ github.event.pull_request.number }}
@@ -190,7 +191,17 @@ jobs:
                    f"https://x-access-token:{web_token}@github.com/4KBZ/4kbz.github.io.git", str(site_dir)],
                   check=True,
               )
-              (site_dir / "public" / "catalog.json").write_bytes(out_catalog.read_bytes())
+              out_catalog_web = out_catalog.parent / "catalog_web.json"
+              if out_catalog_web.exists():
+                  (site_dir / "public" / "catalog.json").write_bytes(out_catalog_web.read_bytes())
+              else:
+                  web_data = json.loads(out_catalog.read_text(encoding="utf-8"))
+                  for wp in web_data.get("wallpapers", []):
+                      wp.pop("heicURL", None)
+                      wp.pop("heicFileName", None)
+                  (site_dir / "public" / "catalog.json").write_text(
+                      json.dumps(web_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+                  )
               if subprocess.run(["git", "-C", str(site_dir), "diff", "--quiet"]).returncode != 0:
                   subprocess.run(["git", "-C", str(site_dir), "config", "user.name", "4KBZ Auto Publisher"], check=True)
                   subprocess.run(["git", "-C", str(site_dir), "config", "user.email", "release@4kbz.github.io"], check=True)
@@ -256,6 +267,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
           ITEM_ID: ${{ steps.meta.outputs.item_id }}
           PR_NUM: ${{ github.event.pull_request.number }}
         run: |
@@ -406,6 +418,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
           ITEM_ID: ${{ steps.meta.outputs.item_id }}
           HEAD_REF: ${{ steps.route.outputs.head_ref }}
         run: |
@@ -442,6 +455,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
           ITEM_ID: ${{ steps.meta.outputs.item_id }}
           STAGES_CSV: ${{ steps.route.outputs.stages_csv }}
           HEAD_REF: ${{ steps.route.outputs.head_ref }}
@@ -560,6 +574,7 @@ jobs:
         env:
           TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          VAULT_SECRET: ${{ secrets.VAULT_SECRET }}
           ITEM_ID: ${{ needs.discuss-and-act.outputs.item_id }}
           HEIC_NAME: ${{ needs.discuss-and-act.outputs.heic_name }}
         run: |
