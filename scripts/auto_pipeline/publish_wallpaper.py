@@ -334,6 +334,7 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
                     str(heic_local), f"heic/{plan['id']}.heic",
                     "-b", "fourkbz-vault",
                     "-e", CLOUDBASE_ENV,
+                    "--upsert",
                 ],
                 check=True,
             )
