@@ -298,7 +298,12 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
     out_catalog.parent.mkdir(parents=True, exist_ok=True)
     out_catalog.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    # Build stripped v2 client catalog & public web catalog (zero heicURL/heicFileName)
+    # Keep direct static CDN heicURL in client catalog_v2 (zero SCF signing RTT);
+    # keep stripping heicURL & heicFileName from public web catalog_web.json.
+    client_v2_wps = [
+        {k: v for k, v in wp.items() if k != "heicFileName"}
+        for wp in wallpapers
+    ]
     stripped_wps = [
         {k: v for k, v in wp.items() if k not in ("heicURL", "heicFileName")}
         for wp in wallpapers
@@ -308,7 +313,7 @@ def run_publish(item_id: str, work_dir: Path, out_catalog: Path, dry_run: bool):
         **catalog,
         "version": 2,
         "downloadEndpoint": "https://cloudbase-sh-d1gv5ic4p909e0a3c.service.tcloudbase.com/4kbz-api/wallpaper-url",
-        "wallpapers": stripped_wps,
+        "wallpapers": client_v2_wps,
     }
     out_catalog_v2.write_text(json.dumps(catalog_v2, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
